@@ -1,0 +1,18 @@
+{
+  "name": "Akses Cepat — Desa Tegalsari",
+  "short_name": "Akses Cepat",
+  "description": "Portal Akses Cepat Aplikasi Desa Tegalsari dan Aplikasi Kabupaten Banyuwangi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#0f766e",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

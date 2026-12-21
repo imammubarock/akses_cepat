@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Akses Cepat — Desa Tegalsari</title>
+  <meta name="description" content="Portal Akses Cepat Aplikasi Desa Tegalsari dan Aplikasi Kabupaten Banyuwangi terhubung Google Sheets.">
+  <meta name="theme-color" content="#0d9488">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2.5.0">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('tegalsari_theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <canvas id="hackerBgCanvas" class="hacker-bg-canvas" aria-hidden="true"></canvas>
+  <div class="hacker-scanlines" aria-hidden="true"></div>
+  <div id="syncProgressBar" class="sync-progress-bar" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="32" height="32" rx="9" fill="#0D9488"/>
+            <path d="M18 6.5L9.5 17.5H15.8L14 25.5L22.5 14.5H16.2L18 6.5Z" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Akses Cepat</span>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span class="brand-subtitle">Desa Tegalsari</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="clock-inline" aria-live="polite">
+          <span id="liveDate" class="clock-date"></span>
+          <span class="clock-dot" aria-hidden="true">&bull;</span>
+          <span id="liveTime" class="clock-time">--:--</span>
+        </div>
+
+        <button id="syncStatusBtn" class="sync-pill auth-only" type="button" title="Status koneksi Google Sheets — klik untuk sinkronisasi & pengaturan">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="syncStatusLabel" class="sync-pill-label">Google Sheets</span>
+        </button>
+
+        <button id="addLinkBtn" class="add-link-btn auth-only" type="button" aria-label="Tambah tombol akses cepat baru" title="Tambah Tombol Akses Cepat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="M12 5v14"/>
+          </svg>
+          <span class="add-link-label">Tambah</span>
+        </button>
+
+        <button id="manageModeBtn" class="manage-btn auth-only" type="button" aria-pressed="false" aria-label="Mode kelola untuk edit atau hapus cepat" title="Kelola (Edit / Hapus Cepat)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+          <span class="manage-btn-label">Kelola</span>
+        </button>
+
+        <button id="vaultBtn" class="vault-btn auth-only" type="button" aria-label="Buka Catatan Akun Login" title="Catatan Akun &amp; Password">
+          <svg id="vaultBtnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span id="vaultBtnLabel" class="vault-btn-label">Akun</span>
+        </button>
+
+        <button id="authBtn" class="auth-btn" type="button" aria-label="Masuk untuk mengakses akun aplikasi" title="Masuk / Kelola Sesi Login">
+          <svg id="authBtnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+            <polyline points="10 17 15 12 10 7"/>
+            <line x1="15" x2="3" y1="12" y2="12"/>
+          </svg>
+          <span id="authBtnLabel" class="auth-btn-label">Masuk</span>
+        </button>
+
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Ganti tema terang atau gelap" title="Ganti Tema">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Banner Mode Kelola (Edit / Hapus Cepat) -->
+    <div id="manageBanner" class="manage-banner" hidden>
+      <div class="manage-banner-text">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span><strong>Mode Kelola Aktif</strong> — klik ikon <strong>Edit</strong> atau <strong>Hapus</strong> langsung pada tombol akses cepat mana saja.</span>
+      </div>
+      <div class="manage-banner-actions">
+        <button id="manageBannerAddBtn" class="btn-primary btn-sm" type="button">+ Tambah Link</button>
+        <button id="manageBannerDoneBtn" class="btn-secondary btn-sm" type="button">Selesai</button>
+      </div>
+    </div>
+
+    <section class="toolbar-area" aria-label="Pencarian dan Filter">
+      <div class="greeting-row">
+        <h1 id="greetingText">Portal Layanan Desa Tegalsari</h1>
+        <p class="greeting-sub">Akses cepat aplikasi internal desa &amp; kabupaten — tersinkron otomatis dengan Google Sheets</p>
+      </div>
+
+      <div class="controls-bar">
+        <div class="search-row-mobile">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Cari aplikasi..."
+              autocomplete="off"
+              aria-label="Cari aplikasi"
+            >
+            <button id="clearSearchBtn" class="clear-search-btn" type="button" aria-label="Hapus pencarian" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12"/>
+              </svg>
+            </button>
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          </div>
+          <button id="mobileLayoutToggle" class="mobile-layout-btn" type="button" aria-label="Ubah tampilan Grid atau Daftar" title="Ubah tampilan Grid / Daftar">
+            <svg id="mobileLayoutIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="8" x2="21" y1="6" y2="6"/>
+              <line x1="8" x2="21" y1="12" y2="12"/>
+              <line x1="8" x2="21" y1="18" y2="18"/>
+              <line x1="3" x2="3.01" y1="6" y2="6"/>
+              <line x1="3" x2="3.01" y1="12" y2="12"/>
+              <line x1="3" x2="3.01" y1="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="filter-tabs" role="tablist" aria-label="Filter kategori aplikasi">
+          <button class="filter-tab is-active" type="button" role="tab" aria-selected="true" data-filter="all">
+            Semua <span class="tab-count" id="countAll">0</span>
+          </button>
+          <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="desa">
+            Desa <span class="tab-count" id="countDesa">0</span>
+          </button>
+          <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="kabupaten">
+            Kabupaten <span class="tab-count" id="countKabupaten">0</span>
+          </button>
+          <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="favorites">
+            Favorit <span class="tab-count" id="countFavorites">0</span>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Favorit -->
+    <section id="favoritesSection" class="app-section" aria-labelledby="favoritesHeading" hidden>
+      <div class="section-header">
+        <h2 id="favoritesHeading">Favorit</h2>
+        <span class="section-counter" id="favoritesSectionCount">0</span>
+      </div>
+      <div id="favoritesGrid" class="app-grid"></div>
+    </section>
+
+    <!-- Aplikasi Desa -->
+    <section id="desaSection" class="app-section" aria-labelledby="desaHeading">
+      <div class="section-header">
+        <h2 id="desaHeading">Aplikasi Desa</h2>
+        <span class="section-counter" id="desaSectionCount">0</span>
+      </div>
+      <div id="desaGrid" class="app-grid"></div>
+    </section>
+
+    <!-- Aplikasi Kabupaten -->
+    <section id="kabupatenSection" class="app-section" aria-labelledby="kabupatenHeading">
+      <div class="section-header">
+        <h2 id="kabupatenHeading">Aplikasi Kabupaten</h2>
+        <span class="section-counter" id="kabupatenSectionCount">0</span>
+      </div>
+      <div id="kabupatenGrid" class="app-grid"></div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="empty-state" hidden>
+      <h3 id="emptyTitle">Aplikasi tidak ditemukan</h3>
+      <p id="emptyMessage">Coba kata kunci lain atau tampilkan semua aplikasi.</p>
+      <div class="empty-state-actions">
+        <button id="emptyAddLinkBtn" class="btn-primary auth-only" type="button">+ Tambah Link Baru</button>
+        <button id="resetFilterBtn" class="btn-secondary" type="button">Tampilkan Semua</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>&copy; <span id="currentYear">2026</span> Pemerintah Desa Tegalsari</span>
+      <div class="footer-right">
+        <button id="footerDbBtn" class="footer-reset-btn auth-only" type="button" title="Atur koneksi Google Sheets">Database Sheets</button>
+        <span class="footer-sep auth-only" aria-hidden="true">&bull;</span>
+        <button id="resetAppsBtn" class="footer-reset-btn auth-only" type="button" title="Kembalikan 14 link bawaan Desa &amp; Kabupaten">Reset Link Bawaan</button>
+        <span class="footer-sep auth-only" aria-hidden="true">&bull;</span>
+        <code>aksescepat.tegalsari.id</code>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Universal (Tambah/Edit Link, Akun, Pengaturan Database) -->
+  <div id="vaultModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div id="modalHeaderIcon" class="modal-header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="7.5" cy="15.5" r="5.5"/>
+              <path d="m21 2-9.6 9.6"/>
+              <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+            </svg>
+          </div>
+          <div>
+            <h2 id="modalTitle">Catatan Akun</h2>
+            <p id="modalSubtitle" class="modal-subtitle">Simpan username &amp; password untuk akses cepat</p>
+          </div>
+        </div>
+        <button id="closeModalBtn" class="icon-btn modal-close-btn" type="button" aria-label="Tutup jendela">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+
+  <!-- Mobile Native Bottom Navigation Bar (tampil khusus di layar HP) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navigasi cepat HP">
+    <button type="button" class="mnav-item is-active" data-mnav="all">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="7" height="7" x="3" y="3" rx="1.5"/>
+        <rect width="7" height="7" x="14" y="3" rx="1.5"/>
+        <rect width="7" height="7" x="14" y="14" rx="1.5"/>
+        <rect width="7" height="7" x="3" y="14" rx="1.5"/>
+      </svg>
+      <span>Semua</span>
+    </button>
+
+    <button type="button" class="mnav-item guest-only" data-mnav="desa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      <span>Desa</span>
+    </button>
+
+    <button type="button" class="mnav-item guest-only" data-mnav="kabupaten">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="16" height="20" x="4" y="2" rx="2" ry="2"/>
+        <path d="M9 22v-4h6v4"/>
+        <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>
+      </svg>
+      <span>Kabupaten</span>
+    </button>
+
+    <button type="button" class="mnav-item auth-only" data-mnav="accounts">
+      <span class="mnav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="7.5" cy="15.5" r="5.5"/>
+          <path d="m21 2-9.6 9.6"/>
+          <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+        </svg>
+        <span id="mnavAccBadge" class="mnav-badge" hidden>0</span>
+      </span>
+      <span>Akun</span>
+    </button>
+
+    <button type="button" class="mnav-fab auth-only" data-mnav="add" aria-label="Tambah tombol baru">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12h14"/>
+        <path d="M12 5v14"/>
+      </svg>
+    </button>
+
+    <button type="button" id="mnavManageBtn" class="mnav-item auth-only" data-mnav="manage">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+      <span>Kelola</span>
+    </button>
+
+    <button type="button" id="mnavAuthBtn" class="mnav-item" data-mnav="auth">
+      <svg id="mnavAuthIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+        <polyline points="10 17 15 12 10 7"/>
+        <line x1="15" x2="3" y1="12" y2="12"/>
+      </svg>
+      <span id="mnavAuthLabel">Masuk</span>
+    </button>
+  </nav>
+
+  <!-- Floating Quick-Copy Bar khusus Mode Admin -->
+  <aside id="quickCopyDock" class="quick-copy-dock" aria-live="polite" hidden></aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="config.js?v=2.5.0"></script>
+  <script src="app.js?v=2.5.0"></script>
+</body>
+</html>
