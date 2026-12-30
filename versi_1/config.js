@@ -13,5 +13,5 @@ window.AKSESCEPAT_CONFIG = {
   SPREADSHEET_ID: '1g_9YEq2U9_zZg4SHMPC1JdtnUXumEsj3z_qBFw0QfEg',
 
   // Versi aplikasi frontend
-  APP_VERSION: '2.5.0'
+  APP_VERSION: '3.0.0'
 };

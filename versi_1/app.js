@@ -7,7 +7,9 @@
   const CACHE_KEY = 'tegalsari_aksescepat_cloud_cache_v2';
   const AUTH_TOKEN_KEY = 'tegalsari_aksescepat_auth_token_v2';
   const MOBILE_LAYOUT_KEY = 'tegalsari_aksescepat_mobile_layout_v2';
-  const THEME_KEY = 'tegalsari_theme';
+  const THEME_KEY = 'tegalsari_theme_v3';
+  const IN_APP_MODE_KEY = 'tegalsari_inapp_mode_v3';
+  const MAX_OPEN_APPS = 6;
 
   // Ikon SVG ringan
   const ICONS = {
@@ -87,6 +89,49 @@
   let manageMode = false;
   let toastTimer = null;
   let openMenuCardEl = null;
+
+  // Super-App v3.0 State (In-App Multi-App Workspace + Switcher + PWA)
+  let inAppMode = true;
+  try {
+    const savedMode = localStorage.getItem(IN_APP_MODE_KEY);
+    if (savedMode === '0' || savedMode === 'false') inAppMode = false;
+  } catch (e) {}
+  let openWorkspaces = []; // [{ key, appId, appName, icon, tone, url, label, iframeEl, loaded }]
+  let activeWorkspaceKey = null;
+  let isWorkspaceVisible = false;
+  let deferredInstallPrompt = null;
+
+  // Super-App DOM Elements
+  const topbarRunningBtn = document.getElementById('topbarRunningBtn');
+  const topbarRunningLabel = document.getElementById('topbarRunningLabel');
+  const inAppModeToggle = document.getElementById('inAppModeToggle');
+  const inAppModeLabel = document.getElementById('inAppModeLabel');
+  const pwaInstallBtn = document.getElementById('pwaInstallBtn');
+  const heroCountDesa = document.getElementById('heroCountDesa');
+  const heroCountKab = document.getElementById('heroCountKab');
+  const heroCountOpen = document.getElementById('heroCountOpen');
+  const heroOpenAppsBtn = document.getElementById('heroOpenAppsBtn');
+  const runningAppsBar = document.getElementById('runningAppsBar');
+  const runningAppsChips = document.getElementById('runningAppsChips');
+  const closeAllRunningBtn = document.getElementById('closeAllRunningBtn');
+  const mnavRunningBadge = document.getElementById('mnavRunningBadge');
+  const superAppWorkspace = document.getElementById('superAppWorkspace');
+  const saBackHomeBtn = document.getElementById('saBackHomeBtn');
+  const saSwitcherTrigger = document.getElementById('saSwitcherTrigger');
+  const saCurrentIcon = document.getElementById('saCurrentIcon');
+  const saCurrentTitle = document.getElementById('saCurrentTitle');
+  const saCurrentSub = document.getElementById('saCurrentSub');
+  const saOpenCountPill = document.getElementById('saOpenCountPill');
+  const saWsAccountBtn = document.getElementById('saWsAccountBtn');
+  const saWsReloadBtn = document.getElementById('saWsReloadBtn');
+  const saWsExternalBtn = document.getElementById('saWsExternalBtn');
+  const saWsCloseTabBtn = document.getElementById('saWsCloseTabBtn');
+  const saTabStrip = document.getElementById('saTabStrip');
+  const saFrameProgress = document.getElementById('saFrameProgress');
+  const saFrameStage = document.getElementById('saFrameStage');
+  const saSwitcherDrawer = document.getElementById('saSwitcherDrawer');
+  const saSwitcherCloseBtn = document.getElementById('saSwitcherCloseBtn');
+  const saSwitcherBody = document.getElementById('saSwitcherBody');
 
   // DOM Elements
   const syncProgressBar = document.getElementById('syncProgressBar');
@@ -691,6 +736,351 @@
     });
   }
 
+  // =========================================
+  // Super-App v3.0: In-App Workspace & Multi-App Switcher
+  // =========================================
+  function canEmbedUrl(url) {
+    try {
+      const u = new URL(url, window.location.href);
+      const host = u.hostname.toLowerCase();
+      if (host === window.location.hostname.toLowerCase()) return true;
+      if (host === 'tegalsari.id' || host.endsWith('.tegalsari.id')) return true;
+      if (host.endsWith('.workers.dev') || host.endsWith('.pages.dev')) return true;
+      if (host === 'localhost' || host === '127.0.0.1') return true;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isAppRunning(appId) {
+    return openWorkspaces.some(function (w) { return w.appId === appId; });
+  }
+
+  function syncInAppModeUI() {
+    if (!inAppModeToggle || !inAppModeLabel) return;
+    inAppModeToggle.classList.toggle('is-on', inAppMode);
+    inAppModeToggle.setAttribute('aria-pressed', String(inAppMode));
+    inAppModeLabel.textContent = inAppMode ? '1 Genggaman: ON' : '1 Genggaman: OFF';
+  }
+
+  function syncRunningAppsUI() {
+    const count = openWorkspaces.length;
+    if (heroCountOpen) heroCountOpen.textContent = String(count);
+    if (topbarRunningBtn && topbarRunningLabel) {
+      topbarRunningBtn.hidden = count === 0;
+      topbarRunningLabel.textContent = count + ' Aktif';
+    }
+    if (mnavRunningBadge) {
+      mnavRunningBadge.hidden = count === 0;
+      mnavRunningBadge.textContent = String(count);
+    }
+    if (saOpenCountPill) saOpenCountPill.textContent = String(count);
+
+    // Strip "Aplikasi Sedang Terbuka" di Beranda
+    if (runningAppsBar && runningAppsChips) {
+      runningAppsBar.hidden = count === 0;
+      runningAppsChips.innerHTML = '';
+      openWorkspaces.forEach(function (ws) {
+        const chip = document.createElement('div');
+        chip.className = 'sa-running-chip' + (ws.key === activeWorkspaceKey ? ' is-current' : '');
+        chip.innerHTML =
+          '<button type="button" class="sa-running-chip-main" title="Lanjutkan ' + escapeHtml(ws.appName) + '">' +
+            '<span class="sa-running-chip-icon tone-' + escapeHtml(ws.tone || 'teal') + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                (ICONS[ws.icon] || ICONS['globe']) +
+              '</svg>' +
+            '</span>' +
+            '<span class="sa-running-chip-name">' + escapeHtml(ws.appName) + '</span>' +
+          '</button>' +
+          '<button type="button" class="sa-running-chip-close" title="Tutup ' + escapeHtml(ws.appName) + '" aria-label="Tutup">' + svgIcon('x') + '</button>';
+        chip.querySelector('.sa-running-chip-main').addEventListener('click', function () {
+          activateWorkspace(ws.key);
+        });
+        chip.querySelector('.sa-running-chip-close').addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeWorkspaceTab(ws.key);
+        });
+        runningAppsChips.appendChild(chip);
+      });
+    }
+
+    // Strip Tab di dalam Workspace (saat >= 2 app aktif)
+    if (saTabStrip) {
+      saTabStrip.hidden = count < 2;
+      saTabStrip.innerHTML = '';
+      if (count >= 2) {
+        openWorkspaces.forEach(function (ws) {
+          const tab = document.createElement('div');
+          tab.className = 'sa-ws-tab' + (ws.key === activeWorkspaceKey ? ' is-active' : '');
+          tab.innerHTML =
+            '<button type="button" class="sa-ws-tab-btn">' +
+              '<span class="sa-ws-tab-dot tone-' + escapeHtml(ws.tone || 'teal') + '"></span>' +
+              '<span>' + escapeHtml(ws.appName) + '</span>' +
+            '</button>' +
+            '<button type="button" class="sa-ws-tab-x" aria-label="Tutup">' + svgIcon('x') + '</button>';
+          tab.querySelector('.sa-ws-tab-btn').addEventListener('click', function () {
+            activateWorkspace(ws.key);
+          });
+          tab.querySelector('.sa-ws-tab-x').addEventListener('click', function (e) {
+            e.stopPropagation();
+            closeWorkspaceTab(ws.key);
+          });
+          saTabStrip.appendChild(tab);
+        });
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'sa-ws-tab-add';
+        plusBtn.innerHTML = svgIcon('plus') + '<span>Buka Lainnya</span>';
+        plusBtn.addEventListener('click', openSwitcherDrawer);
+        saTabStrip.appendChild(plusBtn);
+      }
+    }
+
+    // Update indikator hijau di kartu Beranda tanpa render ulang penuh
+    document.querySelectorAll('.app-card[data-app-id]').forEach(function (el) {
+      el.classList.toggle('is-running', isAppRunning(el.getAttribute('data-app-id')));
+    });
+  }
+
+  function showWorkspaceShell() {
+    if (!superAppWorkspace) return;
+    isWorkspaceVisible = true;
+    superAppWorkspace.hidden = false;
+    document.body.classList.add('sa-workspace-open');
+  }
+
+  function minimizeWorkspaceToHome() {
+    if (!superAppWorkspace) return;
+    isWorkspaceVisible = false;
+    if (saSwitcherDrawer) saSwitcherDrawer.hidden = true;
+    superAppWorkspace.hidden = true;
+    document.body.classList.remove('sa-workspace-open');
+    syncRunningAppsUI();
+  }
+
+  function activateWorkspace(key) {
+    const ws = openWorkspaces.find(function (item) { return item.key === key; });
+    if (!ws) return;
+    activeWorkspaceKey = key;
+
+    openWorkspaces.forEach(function (item) {
+      if (item.iframeEl) {
+        item.iframeEl.classList.toggle('is-active', item.key === key);
+      }
+    });
+
+    if (saCurrentIcon) {
+      saCurrentIcon.className = 'sa-ws-current-icon tone-' + (ws.tone || 'teal');
+      saCurrentIcon.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          (ICONS[ws.icon] || ICONS['globe']) +
+        '</svg>';
+    }
+    if (saCurrentTitle) saCurrentTitle.textContent = ws.appName;
+    if (saCurrentSub) saCurrentSub.textContent = ws.label && ws.label !== 'Link Utama' ? ws.label : formatDomain(ws.url);
+    if (saWsExternalBtn) saWsExternalBtn.href = ws.url;
+
+    const appObj = getAppById(ws.appId);
+    const hasAcc = isLoggedIn() && appObj && getAccountsForApp(appObj.id).length > 0;
+    if (saWsAccountBtn) saWsAccountBtn.hidden = !hasAcc;
+    if (saFrameProgress) saFrameProgress.hidden = !!ws.loaded;
+    if (saSwitcherDrawer) saSwitcherDrawer.hidden = true;
+
+    showWorkspaceShell();
+    syncRunningAppsUI();
+  }
+
+  function openInSuperApp(app, targetUrl, linkLabel, forceEmbed) {
+    if (!app) return;
+    const links = getAppLinks(app);
+    const url = targetUrl || (links.length > 0 ? links[0].url : app.url);
+    if (!url) return;
+
+    // Jika domain eksternal (bank/pemerintah pusat) & tidak dipaksa embed, buka tab baru dengan mulus
+    if (!forceEmbed && (!inAppMode || !canEmbedUrl(url))) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      if (isAdmin() && getAccountsForApp(app.id).length > 0) {
+        const matchedAcc = findBestAccountForLink(app, url);
+        triggerAdminQuickLaunch(app, matchedAcc, url, false);
+      }
+      return;
+    }
+
+    const key = app.id + '::' + normalizeLinkKey(url);
+    const existing = openWorkspaces.find(function (w) { return w.key === key; });
+    if (existing) {
+      activateWorkspace(existing.key);
+      return;
+    }
+
+    // Batasi maksimum 6 iframe aktif agar RAM HP tetap ringan
+    if (openWorkspaces.length >= MAX_OPEN_APPS) {
+      const oldest = openWorkspaces.shift();
+      if (oldest && oldest.iframeEl && oldest.iframeEl.parentNode) {
+        oldest.iframeEl.parentNode.removeChild(oldest.iframeEl);
+      }
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.className = 'sa-app-iframe';
+    iframe.src = url;
+    iframe.title = app.name;
+    iframe.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen; geolocation; camera; microphone');
+    iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+
+    const wsObj = {
+      key: key,
+      appId: app.id,
+      appName: app.name,
+      icon: app.icon || 'globe',
+      tone: app.tone || 'teal',
+      url: url,
+      label: linkLabel || getLinkLabelForUrl(app, url) || 'Link Utama',
+      iframeEl: iframe,
+      loaded: false
+    };
+
+    iframe.addEventListener('load', function () {
+      wsObj.loaded = true;
+      if (activeWorkspaceKey === wsObj.key && saFrameProgress) {
+        saFrameProgress.hidden = true;
+      }
+    });
+
+    if (saFrameStage) saFrameStage.appendChild(iframe);
+    openWorkspaces.push(wsObj);
+    activateWorkspace(wsObj.key);
+
+    if (isAdmin() && getAccountsForApp(app.id).length > 0) {
+      const matchedAcc = findBestAccountForLink(app, url);
+      if (matchedAcc) showQuickCopyDock(app, matchedAcc.id, url, false);
+    }
+  }
+
+  function closeWorkspaceTab(key) {
+    const idx = openWorkspaces.findIndex(function (w) { return w.key === key; });
+    if (idx === -1) return;
+    const removed = openWorkspaces.splice(idx, 1)[0];
+    if (removed && removed.iframeEl && removed.iframeEl.parentNode) {
+      removed.iframeEl.parentNode.removeChild(removed.iframeEl);
+    }
+
+    if (openWorkspaces.length === 0) {
+      activeWorkspaceKey = null;
+      minimizeWorkspaceToHome();
+      showToast('Semua aplikasi ditutup');
+      return;
+    }
+
+    if (activeWorkspaceKey === key) {
+      const nextWs = openWorkspaces[Math.max(0, idx - 1)];
+      if (isWorkspaceVisible) activateWorkspace(nextWs.key);
+      else activeWorkspaceKey = nextWs.key;
+    }
+    syncRunningAppsUI();
+    if (saSwitcherDrawer && !saSwitcherDrawer.hidden) renderSwitcherDrawer();
+  }
+
+  function closeAllWorkspaces() {
+    openWorkspaces.forEach(function (w) {
+      if (w.iframeEl && w.iframeEl.parentNode) w.iframeEl.parentNode.removeChild(w.iframeEl);
+    });
+    openWorkspaces = [];
+    activeWorkspaceKey = null;
+    minimizeWorkspaceToHome();
+    showToast('Semua aplikasi aktif ditutup');
+  }
+
+  function renderSwitcherDrawer() {
+    if (!saSwitcherBody) return;
+    saSwitcherBody.innerHTML = '';
+
+    // 1. Daftar aplikasi yang sedang aktif di memori
+    const runningWrap = document.createElement('div');
+    runningWrap.className = 'sa-sw-section';
+    runningWrap.innerHTML = '<div class="sa-sw-title">Sedang Dibuka (' + openWorkspaces.length + ')</div>';
+    if (openWorkspaces.length === 0) {
+      runningWrap.innerHTML += '<p class="sa-sw-empty">Belum ada aplikasi yang dibuka. Pilih aplikasi desa di bawah untuk membuka langsung dalam 1 layar.</p>';
+    } else {
+      const list = document.createElement('div');
+      list.className = 'sa-sw-running-list';
+      openWorkspaces.forEach(function (ws) {
+        const row = document.createElement('div');
+        row.className = 'sa-sw-row' + (ws.key === activeWorkspaceKey ? ' is-active' : '');
+        row.innerHTML =
+          '<button type="button" class="sa-sw-row-main">' +
+            '<span class="sa-running-chip-icon tone-' + escapeHtml(ws.tone) + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                (ICONS[ws.icon] || ICONS['globe']) +
+              '</svg>' +
+            '</span>' +
+            '<span class="sa-sw-row-text">' +
+              '<strong>' + escapeHtml(ws.appName) + '</strong>' +
+              '<small>' + escapeHtml(formatDomain(ws.url)) + '</small>' +
+            '</span>' +
+            (ws.key === activeWorkspaceKey ? '<span class="sa-sw-pill">Aktif</span>' : '') +
+          '</button>' +
+          '<button type="button" class="sa-sw-row-close" title="Tutup">' + svgIcon('x') + '</button>';
+        row.querySelector('.sa-sw-row-main').addEventListener('click', function () {
+          activateWorkspace(ws.key);
+        });
+        row.querySelector('.sa-sw-row-close').addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeWorkspaceTab(ws.key);
+        });
+        list.appendChild(row);
+      });
+      runningWrap.appendChild(list);
+    }
+    saSwitcherBody.appendChild(runningWrap);
+
+    // 2. Peluncur cepat semua Aplikasi Desa (langsung buka in-app!)
+    const quickWrap = document.createElement('div');
+    quickWrap.className = 'sa-sw-section';
+    quickWrap.innerHTML = '<div class="sa-sw-title">Buka Cepat Aplikasi Desa</div>';
+    const quickGrid = document.createElement('div');
+    quickGrid.className = 'sa-sw-quick-grid';
+    const desaApps = APPS.filter(function (a) {
+      const links = getAppLinks(a);
+      const u = links.length > 0 ? links[0].url : a.url;
+      return a.category === 'desa' || canEmbedUrl(u);
+    });
+    desaApps.forEach(function (app) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sa-sw-tile' + (isAppRunning(app.id) ? ' is-running' : '');
+      btn.innerHTML =
+        '<span class="sa-sw-tile-icon tone-' + escapeHtml(app.tone || 'teal') + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            (ICONS[app.icon] || ICONS['globe']) +
+          '</svg>' +
+        '</span>' +
+        '<span class="sa-sw-tile-label">' + escapeHtml(app.name) + '</span>';
+      btn.addEventListener('click', function () {
+        const links = getAppLinks(app);
+        const u = links.length > 0 ? links[0].url : app.url;
+        openInSuperApp(app, u, links.length > 0 ? links[0].label : 'Link Utama', false);
+      });
+      quickGrid.appendChild(btn);
+    });
+    quickWrap.appendChild(quickGrid);
+    saSwitcherBody.appendChild(quickWrap);
+  }
+
+  function openSwitcherDrawer() {
+    if (!saSwitcherDrawer || !superAppWorkspace) return;
+    if (superAppWorkspace.hidden) {
+      showWorkspaceShell();
+      if (openWorkspaces.length === 0) {
+        if (saCurrentTitle) saCurrentTitle.textContent = 'Pilih Aplikasi';
+        if (saCurrentSub) saCurrentSub.textContent = 'Mode 1 Genggaman';
+      }
+    }
+    renderSwitcherDrawer();
+    saSwitcherDrawer.hidden = false;
+  }
+
   function triggerAdminQuickLaunch(app, account, targetUrl, openNewTab) {
     if (!isAdmin() || !app) return;
     const accList = getAccountsForApp(app.id);
@@ -845,6 +1235,7 @@
       const linkAccs = loggedInChooser ? getAccountsForLink(app, linkObj.url) : [];
       const item = document.createElement('div');
       item.className = 'chooser-item';
+      const isEmbed = canEmbedUrl(linkObj.url);
       item.innerHTML =
         '<a class="chooser-item-main" href="' + escapeHtml(linkObj.url) + '" target="_blank" rel="noopener noreferrer">' +
           '<span class="chooser-item-label">' +
@@ -857,7 +1248,7 @@
         '<div class="chooser-item-actions">' +
           (loggedInChooser ? '<button type="button" class="mini-icon-btn btn-link-acc" title="' + (linkAccs.length > 0 ? 'Lihat / edit akun untuk link ini' : 'Tambah akun khusus link ini') + '" aria-label="Akun link ini">' + svgIcon('key') + '</button>' : '') +
           '<button type="button" class="mini-icon-btn btn-copy-single" title="Salin URL" aria-label="Salin URL">' + svgIcon('copy') + '</button>' +
-          '<a class="btn-primary btn-sm" href="' + escapeHtml(linkObj.url) + '" target="_blank" rel="noopener noreferrer">Buka ' + svgIcon('external') + '</a>' +
+          '<a class="btn-primary btn-sm" href="' + escapeHtml(linkObj.url) + '" target="_blank" rel="noopener noreferrer">' + (isEmbed && inAppMode ? 'Buka' : 'Buka ' + svgIcon('external')) + '</a>' +
         '</div>';
 
       const linkAccBtn = item.querySelector('.btn-link-acc');
@@ -872,15 +1263,21 @@
         copyText(linkObj.url, linkObj.label);
       });
 
-      if (isAdmin() && getAccountsForApp(app.id).length > 0) {
-        const triggerQuickOnOpen = function () {
+      const openChosenLink = function (e) {
+        if (inAppMode && isEmbed) {
+          e.preventDefault();
+          closeModal();
+          openInSuperApp(app, linkObj.url, linkObj.label, false);
+          return;
+        }
+        if (isAdmin() && getAccountsForApp(app.id).length > 0) {
           const matchedAcc = findBestAccountForLink(app, linkObj.url);
           triggerAdminQuickLaunch(app, matchedAcc, linkObj.url, false);
           closeModal();
-        };
-        item.querySelector('.chooser-item-main').addEventListener('click', triggerQuickOnOpen);
-        item.querySelector('a.btn-primary').addEventListener('click', triggerQuickOnOpen);
-      }
+        }
+      };
+      item.querySelector('.chooser-item-main').addEventListener('click', openChosenLink);
+      item.querySelector('a.btn-primary').addEventListener('click', openChosenLink);
 
       listEl.appendChild(item);
     });
@@ -1977,14 +2374,17 @@
     const hasAccounts = loggedIn && savedAccounts.length > 0;
     const domain = formatDomain(primaryUrl);
     const iconSvg = ICONS[app.icon] || ICONS['globe'];
+    const embeddable = canEmbedUrl(primaryUrl);
+    const runningNow = isAppRunning(app.id);
 
     const card = document.createElement('article');
-    card.className = 'app-card';
+    card.className = 'app-card' + (runningNow ? ' is-running' : '') + (embeddable ? ' is-embeddable' : ' is-external-app');
+    card.setAttribute('data-app-id', app.id);
     card.style.setProperty('--card-i', String(index || 0));
 
     let rightSideHtml = '';
     if (!loggedIn) {
-      rightSideHtml = '<span class="card-open-indicator" aria-hidden="true">' + svgIcon(isMultiLink ? 'link' : 'external') + '</span>';
+      rightSideHtml = '<span class="card-open-indicator" aria-hidden="true">' + svgIcon(isMultiLink ? 'link' : (embeddable && inAppMode ? 'zap' : 'external')) + '</span>';
     } else if (manageMode) {
       rightSideHtml =
         '<div class="card-actions">' +
@@ -2007,11 +2407,13 @@
             '</svg>' +
           '</button>' +
           '<div class="card-menu-wrap">' +
-            '<button type="button" class="card-action-btn btn-more" title="Opsi lainnya (Salin, Edit, Hapus)" aria-label="Opsi ' + escapeHtml(app.name) + '" aria-haspopup="menu">' +
+            '<button type="button" class="card-action-btn btn-more" title="Opsi lainnya (Tab Baru, Salin, Edit, Hapus)" aria-label="Opsi ' + escapeHtml(app.name) + '" aria-haspopup="menu">' +
               svgIcon('more') +
             '</button>' +
             '<div class="card-menu" role="menu" hidden>' +
-              (isAdmin() && hasAccounts ? '<button type="button" class="card-menu-item menu-quick-launch" role="menuitem">' + svgIcon('zap') + ' Buka &amp; Salin Akun</button>' : '') +
+              (embeddable ? '<button type="button" class="card-menu-item menu-open-inapp" role="menuitem">' + svgIcon('zap') + ' Buka di 1 Genggaman</button>' : '') +
+              '<button type="button" class="card-menu-item menu-open-newtab" role="menuitem">' + svgIcon('external') + ' Buka di Tab Baru</button>' +
+              (isAdmin() && hasAccounts ? '<button type="button" class="card-menu-item menu-quick-launch" role="menuitem">' + svgIcon('key') + ' Buka &amp; Salin Akun</button>' : '') +
               (isMultiLink ? '<button type="button" class="card-menu-item menu-choose" role="menuitem">' + svgIcon('link') + ' Pilih Link (' + links.length + ')</button>' : '') +
               '<button type="button" class="card-menu-item menu-copy" role="menuitem">' + svgIcon('copy') + (isMultiLink ? ' Salin Link Utama' : ' Salin Tautan') + '</button>' +
               '<button type="button" class="card-menu-item menu-edit" role="menuitem">' + svgIcon('edit') + ' Edit Tombol</button>' +
@@ -2027,12 +2429,14 @@
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
             iconSvg +
           '</svg>' +
+          '<span class="app-running-dot" title="Sedang terbuka"></span>' +
         '</div>' +
         '<div class="card-info">' +
           '<h3 class="app-title">' + escapeHtml(app.name) + '</h3>' +
           '<div class="app-domain-row">' +
             '<span class="app-domain">' + escapeHtml(domain) + '</span>' +
             (isMultiLink ? '<span class="multi-link-badge">' + links.length + ' Link</span>' : '') +
+            (embeddable && inAppMode ? '<span class="inapp-mode-tag">In-App</span>' : '') +
           '</div>' +
         '</div>' +
       '</a>' +
@@ -2040,17 +2444,24 @@
 
     const cardLinkEl = card.querySelector('.app-card-link');
 
-    if (!loggedIn) {
+    const handlePrimaryAppClick = function (e) {
       if (isMultiLink) {
-        cardLinkEl.addEventListener('click', function (e) {
-          e.preventDefault();
-          openMultiLinkChooserModal(app);
-        });
-      } else if (isAdmin() && hasAccounts) {
-        cardLinkEl.addEventListener('click', function () {
-          triggerAdminQuickLaunch(app, null, primaryUrl, false);
-        });
+        e.preventDefault();
+        openMultiLinkChooserModal(app);
+        return;
       }
+      if (inAppMode && embeddable) {
+        e.preventDefault();
+        openInSuperApp(app, primaryUrl, links.length > 0 ? links[0].label : 'Link Utama', false);
+        return;
+      }
+      if (isAdmin() && hasAccounts) {
+        triggerAdminQuickLaunch(app, null, primaryUrl, false);
+      }
+    };
+
+    if (!loggedIn) {
+      cardLinkEl.addEventListener('click', handlePrimaryAppClick);
       return card;
     }
 
@@ -2070,16 +2481,7 @@
         deleteAppLink(app);
       });
     } else {
-      if (isMultiLink) {
-        cardLinkEl.addEventListener('click', function (e) {
-          e.preventDefault();
-          openMultiLinkChooserModal(app);
-        });
-      } else if (isAdmin() && hasAccounts) {
-        cardLinkEl.addEventListener('click', function () {
-          triggerAdminQuickLaunch(app, null, primaryUrl, false);
-        });
-      }
+      cardLinkEl.addEventListener('click', handlePrimaryAppClick);
 
       card.querySelector('.btn-key').addEventListener('click', function (e) {
         e.preventDefault();
@@ -2108,6 +2510,26 @@
           openMenuCardEl = card;
         }
       });
+
+      const openInAppItem = card.querySelector('.menu-open-inapp');
+      if (openInAppItem) {
+        openInAppItem.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeOpenCardMenu();
+          openInSuperApp(app, primaryUrl, links.length > 0 ? links[0].label : 'Link Utama', true);
+        });
+      }
+
+      const openNewTabItem = card.querySelector('.menu-open-newtab');
+      if (openNewTabItem) {
+        openNewTabItem.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeOpenCardMenu();
+          window.open(primaryUrl, '_blank', 'noopener,noreferrer');
+        });
+      }
 
       const quickLaunchItem = card.querySelector('.menu-quick-launch');
       if (quickLaunchItem) {
@@ -2201,6 +2623,9 @@
     countDesaEl.textContent = desaCount;
     countKabupatenEl.textContent = kabCount;
     countFavoritesEl.textContent = validFavs;
+    if (heroCountDesa) heroCountDesa.textContent = desaCount;
+    if (heroCountKab) heroCountKab.textContent = kabCount;
+    if (heroCountOpen) heroCountOpen.textContent = openWorkspaces.length;
   }
 
   function render() {
@@ -2379,6 +2804,12 @@
         if (manageMode) setManageMode(false);
         setActiveFilter(action);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'switcher') {
+        if (openWorkspaces.length > 0 && activeWorkspaceKey) {
+          activateWorkspace(activeWorkspaceKey);
+        } else {
+          openSwitcherDrawer();
+        }
       } else if (action === 'accounts') {
         openAppAccountsModal(null);
       } else if (action === 'add') {
@@ -2443,6 +2874,14 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+      if (saSwitcherDrawer && !saSwitcherDrawer.hidden) {
+        saSwitcherDrawer.hidden = true;
+        return;
+      }
+      if (isWorkspaceVisible) {
+        minimizeWorkspaceToHome();
+        return;
+      }
       if (openMenuCardEl) {
         closeOpenCardMenu();
         return;
@@ -2687,7 +3126,11 @@
     }
 
     function drawFrame() {
-      const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
+      const isDark = (document.documentElement.getAttribute('data-theme') || 'light') === 'dark';
+      if (!isDark) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
 
       // Background base clear
       ctx.fillStyle = isDark ? '#040a08' : '#eff7f4';
@@ -2892,9 +3335,128 @@
   }
 
   // =========================================
+  // Super-App v3.0 Event Listeners & PWA Install
+  // =========================================
+  if (inAppModeToggle) {
+    inAppModeToggle.addEventListener('click', function () {
+      inAppMode = !inAppMode;
+      try { localStorage.setItem(IN_APP_MODE_KEY, inAppMode ? '1' : '0'); } catch (e) {}
+      syncInAppModeUI();
+      render();
+      showToast(inAppMode ? 'Mode 1 Genggaman aktif (aplikasi desa dibuka langsung di sini)' : 'Mode Tab Baru aktif');
+    });
+  }
+
+  document.querySelectorAll('[data-hero-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setActiveFilter(btn.getAttribute('data-hero-filter') || 'all');
+    });
+  });
+
+  if (heroOpenAppsBtn) {
+    heroOpenAppsBtn.addEventListener('click', function () {
+      if (openWorkspaces.length > 0 && activeWorkspaceKey) activateWorkspace(activeWorkspaceKey);
+      else openSwitcherDrawer();
+    });
+  }
+
+  if (topbarRunningBtn) {
+    topbarRunningBtn.addEventListener('click', function () {
+      if (activeWorkspaceKey) activateWorkspace(activeWorkspaceKey);
+      else openSwitcherDrawer();
+    });
+  }
+
+  if (closeAllRunningBtn) {
+    closeAllRunningBtn.addEventListener('click', closeAllWorkspaces);
+  }
+
+  if (saBackHomeBtn) {
+    saBackHomeBtn.addEventListener('click', minimizeWorkspaceToHome);
+  }
+
+  if (saSwitcherTrigger) {
+    saSwitcherTrigger.addEventListener('click', function () {
+      if (saSwitcherDrawer && !saSwitcherDrawer.hidden) saSwitcherDrawer.hidden = true;
+      else openSwitcherDrawer();
+    });
+  }
+
+  if (saSwitcherCloseBtn) {
+    saSwitcherCloseBtn.addEventListener('click', function () {
+      if (saSwitcherDrawer) saSwitcherDrawer.hidden = true;
+      if (openWorkspaces.length === 0) minimizeWorkspaceToHome();
+    });
+  }
+
+  if (saSwitcherDrawer) {
+    saSwitcherDrawer.addEventListener('click', function (e) {
+      if (e.target === saSwitcherDrawer) {
+        saSwitcherDrawer.hidden = true;
+        if (openWorkspaces.length === 0) minimizeWorkspaceToHome();
+      }
+    });
+  }
+
+  if (saWsReloadBtn) {
+    saWsReloadBtn.addEventListener('click', function () {
+      const ws = openWorkspaces.find(function (w) { return w.key === activeWorkspaceKey; });
+      if (!ws || !ws.iframeEl) return;
+      ws.loaded = false;
+      if (saFrameProgress) saFrameProgress.hidden = false;
+      ws.iframeEl.src = ws.url;
+      showToast('Memuat ulang ' + ws.appName + '...');
+    });
+  }
+
+  if (saWsAccountBtn) {
+    saWsAccountBtn.addEventListener('click', function () {
+      const ws = openWorkspaces.find(function (w) { return w.key === activeWorkspaceKey; });
+      if (!ws) return;
+      const appObj = getAppById(ws.appId);
+      if (!appObj) return;
+      const acc = findBestAccountForLink(appObj, ws.url);
+      if (acc) showQuickCopyDock(appObj, acc.id, ws.url, false);
+      else openAppAccountsModal(appObj.id);
+    });
+  }
+
+  if (saWsCloseTabBtn) {
+    saWsCloseTabBtn.addEventListener('click', function () {
+      if (activeWorkspaceKey) closeWorkspaceTab(activeWorkspaceKey);
+      else minimizeWorkspaceToHome();
+    });
+  }
+
+  // PWA Install Prompt ("Pasang HP") & Service Worker Registration
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (pwaInstallBtn) pwaInstallBtn.hidden = false;
+  });
+
+  if (pwaInstallBtn) {
+    pwaInstallBtn.addEventListener('click', async function () {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch (_) {}
+      deferredInstallPrompt = null;
+      pwaInstallBtn.hidden = true;
+    });
+  }
+
+  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+
+  // =========================================
   // Init
   // =========================================
   initHackerBackground();
+  syncInAppModeUI();
+  syncRunningAppsUI();
   try {
     applyMobileLayout(localStorage.getItem(MOBILE_LAYOUT_KEY) || 'grid');
   } catch (e) {

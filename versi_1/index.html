@@ -1,28 +1,28 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Akses Cepat — Desa Tegalsari</title>
-  <meta name="description" content="Portal Akses Cepat Aplikasi Desa Tegalsari dan Aplikasi Kabupaten Banyuwangi terhubung Google Sheets.">
+  <title>Akses Cepat — Super-App Desa Tegalsari</title>
+  <meta name="description" content="Banyak aplikasi Desa Tegalsari &amp; Kabupaten Banyuwangi dalam 1 genggaman — terhubung Google Sheets.">
   <meta name="theme-color" content="#0d9488">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="favicon.svg">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.5.0">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=3.0.0">
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('tegalsari_theme');
+        var saved = localStorage.getItem('tegalsari_theme_v3');
         if (saved === 'dark' || saved === 'light') {
           document.documentElement.setAttribute('data-theme', saved);
         } else {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.setAttribute('data-theme', 'light');
         }
       } catch (e) {}
     })();
@@ -50,6 +50,13 @@
       </div>
 
       <div class="topbar-actions">
+        <span class="sa-status-lamp" title="Super-App Desa Tegalsari Online" aria-hidden="true"></span>
+
+        <button id="topbarRunningBtn" class="sa-running-pill" type="button" hidden title="Lihat aplikasi yang sedang dibuka">
+          <span class="sa-running-dot" aria-hidden="true"></span>
+          <span id="topbarRunningLabel">1 Aktif</span>
+        </button>
+
         <div class="clock-inline" aria-live="polite">
           <span id="liveDate" class="clock-date"></span>
           <span class="clock-dot" aria-hidden="true">&bull;</span>
@@ -123,10 +130,57 @@
       </div>
     </div>
 
-    <section class="toolbar-area" aria-label="Pencarian dan Filter">
-      <div class="greeting-row">
-        <h1 id="greetingText">Portal Layanan Desa Tegalsari</h1>
-        <p class="greeting-sub">Akses cepat aplikasi internal desa &amp; kabupaten — tersinkron otomatis dengan Google Sheets</p>
+    <section class="toolbar-area" aria-label="Beranda Super-App, Pencarian, dan Filter">
+      <!-- Hero Super-App Clean White Gradient (Seragam UPJA & Keudes) -->
+      <div id="saHeroCard" class="sa-hero-card">
+        <div class="sa-hero-top">
+          <div class="sa-hero-copy">
+            <span class="sa-hero-kicker">SUPER-APP DESA TEGALSARI</span>
+            <h1 id="greetingText">Portal Layanan Desa Tegalsari</h1>
+            <p class="greeting-sub">Banyak aplikasi dalam 1 genggaman — buka layanan desa langsung di sini tanpa pindah tab</p>
+          </div>
+          <div class="sa-hero-pills">
+            <button id="inAppModeToggle" class="sa-mode-pill is-on" type="button" aria-pressed="true" title="Aktifkan agar aplikasi desa terbuka langsung di dalam 1 layar">
+              <span class="sa-mode-dot" aria-hidden="true"></span>
+              <span id="inAppModeLabel">1 Genggaman: ON</span>
+            </button>
+            <button id="pwaInstallBtn" class="sa-install-pill" type="button" hidden title="Pasang ke layar utama HP">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" x2="12" y1="15" y2="3"/>
+              </svg>
+              <span>Pasang HP</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sa-hero-stats">
+          <button type="button" class="sa-stat-box" data-hero-filter="desa">
+            <span class="sa-stat-label">Aplikasi Desa</span>
+            <strong id="heroCountDesa" class="sa-stat-val">0</strong>
+          </button>
+          <button type="button" class="sa-stat-box" data-hero-filter="kabupaten">
+            <span class="sa-stat-label">Kabupaten</span>
+            <strong id="heroCountKab" class="sa-stat-val">0</strong>
+          </button>
+          <button type="button" id="heroOpenAppsBtn" class="sa-stat-box is-highlight">
+            <span class="sa-stat-label">Sedang Dibuka</span>
+            <strong id="heroCountOpen" class="sa-stat-val">0</strong>
+          </button>
+        </div>
+      </div>
+
+      <!-- Strip Aplikasi yang Sedang Aktif di Latar Belakang -->
+      <div id="runningAppsBar" class="sa-running-bar" hidden>
+        <div class="sa-running-bar-head">
+          <span class="sa-running-bar-title">
+            <span class="sa-running-dot" aria-hidden="true"></span>
+            Aplikasi Sedang Terbuka
+          </span>
+          <button type="button" id="closeAllRunningBtn" class="sa-running-clear-btn">Tutup Semua</button>
+        </div>
+        <div id="runningAppsChips" class="sa-running-chips"></div>
       </div>
 
       <div class="controls-bar">
@@ -268,7 +322,7 @@
         <rect width="7" height="7" x="14" y="14" rx="1.5"/>
         <rect width="7" height="7" x="3" y="14" rx="1.5"/>
       </svg>
-      <span>Semua</span>
+      <span>Beranda</span>
     </button>
 
     <button type="button" class="mnav-item guest-only" data-mnav="desa">
@@ -286,6 +340,17 @@
         <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>
       </svg>
       <span>Kabupaten</span>
+    </button>
+
+    <button type="button" id="mnavRunningBtn" class="mnav-item" data-mnav="switcher">
+      <span class="mnav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="14" height="14" x="8" y="8" rx="2"/>
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+        </svg>
+        <span id="mnavRunningBadge" class="mnav-badge" hidden>0</span>
+      </span>
+      <span>Aktif</span>
     </button>
 
     <button type="button" class="mnav-item auth-only" data-mnav="accounts">
@@ -325,12 +390,91 @@
     </button>
   </nav>
 
+  <!-- ==================== IN-APP SUPER-APP WORKSPACE & MULTI-APP SWITCHER ==================== -->
+  <section id="superAppWorkspace" class="sa-workspace" aria-label="Ruang Kerja Aplikasi dalam 1 Genggaman" hidden>
+    <header class="sa-ws-bar">
+      <button type="button" id="saBackHomeBtn" class="sa-ws-back" title="Kembali ke Beranda (aplikasi tetap terbuka)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        <span>Beranda</span>
+      </button>
+
+      <button type="button" id="saSwitcherTrigger" class="sa-ws-current" title="Pindah antar aplikasi yang terbuka">
+        <span id="saCurrentIcon" class="sa-ws-current-icon" aria-hidden="true"></span>
+        <span class="sa-ws-current-meta">
+          <strong id="saCurrentTitle">Memuat...</strong>
+          <small id="saCurrentSub">Mode 1 Genggaman</small>
+        </span>
+        <span id="saOpenCountPill" class="sa-ws-count-pill">1</span>
+        <svg class="sa-ws-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+
+      <div class="sa-ws-actions">
+        <button type="button" id="saWsAccountBtn" class="sa-ws-btn" hidden title="Salin Akun Login Aplikasi Ini">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7.5" cy="15.5" r="5.5"/>
+            <path d="m21 2-9.6 9.6"/>
+            <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+          </svg>
+        </button>
+        <button type="button" id="saWsReloadBtn" class="sa-ws-btn" title="Muat Ulang Halaman Aplikasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+        </button>
+        <a id="saWsExternalBtn" class="sa-ws-btn" href="#" target="_blank" rel="noopener noreferrer" title="Buka di Tab Browser Baru">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+            <polyline points="15 3 21 3 21 9"/>
+            <line x1="10" x2="21" y1="14" y2="3"/>
+          </svg>
+        </a>
+        <button type="button" id="saWsCloseTabBtn" class="sa-ws-btn is-danger" title="Tutup Aplikasi Ini">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Strip Tab Aplikasi Cepat (Muncul otomatis saat >= 2 aplikasi dibuka bersamaan) -->
+    <div id="saTabStrip" class="sa-tab-strip" hidden></div>
+
+    <!-- Indikator Loading Iframe -->
+    <div id="saFrameProgress" class="sa-frame-progress" hidden></div>
+
+    <!-- Wadah Multi-Iframe Hidup (Pindah app instan tanpa reload ulang!) -->
+    <div id="saFrameStage" class="sa-frame-stage"></div>
+
+    <!-- Drawer Pengalih Aplikasi (Multi-App Switcher) -->
+    <div id="saSwitcherDrawer" class="sa-switcher-backdrop" hidden>
+      <div class="sa-switcher-sheet">
+        <div class="sa-switcher-head">
+          <div>
+            <h3>Pengalih Aplikasi (1 Genggaman)</h3>
+            <p>Loncat instan antar aplikasi yang sedang berjalan atau buka aplikasi desa lainnya</p>
+          </div>
+          <button type="button" id="saSwitcherCloseBtn" class="icon-btn" aria-label="Tutup pengalih aplikasi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div id="saSwitcherBody" class="sa-switcher-body"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- Floating Quick-Copy Bar khusus Mode Admin -->
   <aside id="quickCopyDock" class="quick-copy-dock" aria-live="polite" hidden></aside>
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=2.5.0"></script>
-  <script src="app.js?v=2.5.0"></script>
+  <script src="config.js?v=3.0.0"></script>
+  <script src="app.js?v=3.0.0"></script>
 </body>
 </html>
